@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:app_links/app_links.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_downloader/flutter_downloader.dart';
@@ -89,33 +89,14 @@ final database = AppDatabase();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  if(Firebase.apps.isEmpty) {
-    if(Platform.isAndroid) {
-      try{
-        /// todo you need to configure that firebase Option with your own firebase to run your app
-        await Firebase.initializeApp(
-          name: 'project',
-          options: const FirebaseOptions(
-            apiKey: "AIzaSyAlI-belpcPswFr4iVD5Vt0T_ZGSUIE1zk",
-            projectId: "quick-ebazaar",
-            messagingSenderId: "92438126207",
-            appId: "1:92438126207:android:fd9d0cf504455972f2a94a",
-            storageBucket: "quick-ebazaar.firebasestorage.app",
-            databaseURL:
-                "https://quick-ebazaar-default-rtdb.asia-southeast1.firebasedatabase.app",
-          )
-        );
-      } finally {
-        await Firebase.initializeApp();
-      }
-    }else{
-      await Firebase.initializeApp();
-    }
+  if (Firebase.apps.isEmpty) {
+    await Firebase.initializeApp();
   }
 
-
-
-  await FlutterDownloader.initialize(debug: true, ignoreSsl: true);
+  await FlutterDownloader.initialize(
+    debug: kDebugMode,
+    ignoreSsl: kDebugMode,
+  );
   await di.init();
 
   flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
