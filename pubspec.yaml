@@ -4,7 +4,7 @@ description: A new Flutter setup application for starting a project.
 publish_to: 'none'
 version: 2.0.0+3
 environment:
-  sdk: ^3.6.2
+  sdk: ^3.8.0
 
 dependencies:
   flutter:
@@ -46,7 +46,7 @@ dependencies:
   fluttertoast: ^9.1.0
   permission_handler: ^12.0.3
   flutter_downloader: ^1.12.0
-  flutter_inappwebview: ^6.1.5
+  flutter_inappwebview: ^6.2.0-beta.3
   path: ^1.9.1
   cached_network_image: ^3.4.1
   http_parser: ^4.1.2
@@ -74,7 +74,6 @@ dependencies:
   audioplayers: ^6.8.1
   syncfusion_flutter_pdfviewer: ^33.2.8
   firebase_auth: ^6.5.2
-  flutter_inappwebview_ios: ^1.1.2
   drift: ^2.33.0
   drift_flutter: ^0.3.0
   get_thumbnail_video: ^0.7.3
