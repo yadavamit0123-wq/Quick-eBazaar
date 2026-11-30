@@ -67,7 +67,9 @@ jobs:
           grep -E "SHA1:|SHA256:" /tmp/cert.txt || true
 
       - name: Install dependencies
-        run: flutter pub get
+        run: |
+          flutter clean
+          flutter pub get
 
       - name: Build AAB (Play Store)
         run: flutter build appbundle --release
