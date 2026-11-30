@@ -274,7 +274,7 @@ class ChatController extends ChangeNotifier {
         pickedMediaStored?.add(MediaFileModel(file: pickedImage, thumbnailPath: pickedImage.path, isVideo: false));
       }
     } else {
-      FilePickerResult? filePickerResult =  await FilePicker.pickFiles(
+      final List<PlatformFile> picked = await FilePicker.pickFiles(
         type: FileType.custom,
         allowMultiple: true,
         allowedExtensions: [
@@ -283,7 +283,7 @@ class ChatController extends ChangeNotifier {
         ],
       );
 
-      _pickedImageFiles = filePickerResult?.files ?? [];
+      _pickedImageFiles = picked;
       List<PlatformFile> validatedFiles = [];
       bool hasInvalidFile = false;
 
@@ -470,17 +470,16 @@ class ChatController extends ChangeNotifier {
         pickedFiles!.removeAt(index!);
       }
     } else{
-      List<PlatformFile>? platformFile = (await FilePicker.pickFiles(
+      final List<PlatformFile> platformFile = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: allowedFileExtensions,
         allowMultiple: true,
-        withReadStream: true,
-      ))?.files ;
+      );
 
       List<PlatformFile> validatedFiles = [];
       bool hasInvalidFile = false;
 
-      if(platformFile != null) {
+      if (platformFile.isNotEmpty) {
         for (var file in platformFile) {
           double fileSize =  ImageValidationHelper.getFileSizeFromPlatformFileToDouble(file);
 
