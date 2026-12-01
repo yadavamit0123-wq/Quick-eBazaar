@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 import 'package:app_links/app_links.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -86,33 +87,65 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 final database = AppDatabase();
 
 
+void _guardUncaughtErrors() {
+  FlutterError.onError = (details) {
+    FlutterError.dumpErrorToConsole(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('Uncaught: $error\n$stack');
+    return true;
+  };
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  _guardUncaughtErrors();
 
-  if (Firebase.apps.isEmpty) {
-    await Firebase.initializeApp();
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp();
+    }
+  } catch (e, st) {
+    if (kDebugMode) {
+      debugPrint('Firebase init failed: $e\n$st');
+    }
   }
 
-  await FlutterDownloader.initialize(
-    debug: kDebugMode,
-    ignoreSsl: kDebugMode,
-  );
+  try {
+    await FlutterDownloader.initialize(
+      debug: kDebugMode,
+      ignoreSsl: kDebugMode,
+    );
+  } catch (e) {
+    if (kDebugMode) {
+      debugPrint('FlutterDownloader init failed: $e');
+    }
+  }
+
   await di.init();
 
-  flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
   String? path;
   NotificationBody? body;
 
+  if (Firebase.apps.isNotEmpty) {
+    try {
+      flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestNotificationsPermission();
+      final RemoteMessage? remoteMessage =
+          await FirebaseMessaging.instance.getInitialMessage();
+      if (remoteMessage != null) {
+        body = NotificationHelper.convertNotification(remoteMessage.data);
+      }
+      await NotificationHelper.initialize(flutterLocalNotificationsPlugin);
+      FirebaseMessaging.onBackgroundMessage(myBackgroundMessageHandler);
+    } catch (_) {}
+  }
 
   try {
-    final RemoteMessage? remoteMessage = await FirebaseMessaging.instance.getInitialMessage();
-    if (remoteMessage != null) {
-      body = NotificationHelper.convertNotification(remoteMessage.data);
-    }
-    await NotificationHelper.initialize(flutterLocalNotificationsPlugin);
-    FirebaseMessaging.onBackgroundMessage(myBackgroundMessageHandler);
-    path =  await initDynamicLinks();
-  } catch(_) {}
+    path = await initDynamicLinks();
+  } catch (_) {}
 
   GoRouter.optionURLReflectsImperativeAPIs = true;
 

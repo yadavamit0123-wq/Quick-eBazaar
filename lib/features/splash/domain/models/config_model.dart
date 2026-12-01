@@ -271,7 +271,9 @@ class ConfigModel {
         colors!.add(ColorsModel.fromJson(v));
       });
     }
-    unit = json['unit'].cast<String>();
+    if (json['unit'] != null) {
+      unit = json['unit'].cast<String>();
+    }
     shippingMethod = json['shipping_method'];
     emailVerification = json['email_verification'];
     phoneVerification = json['phone_verification'];
@@ -793,9 +795,9 @@ class ForAndroid {
   ForAndroid({this.status, this.version, this.link});
 
   ForAndroid.fromJson(Map<String, dynamic> json) {
-    status = int.parse(json['status'].toString());
-    version = json['version'];
-    link = json['link'];
+    status = int.tryParse(json['status']?.toString() ?? '') ?? 0;
+    version = json['version']?.toString() ?? '';
+    link = json['link']?.toString() ?? '';
   }
 
   Map<String, dynamic> toJson() {

@@ -60,30 +60,45 @@ class SplashController extends ChangeNotifier {
 
    isConfigCall = false;
 
-   if(configLocalData != null) {
-     _configModel = ConfigModel.fromJson(jsonDecode(configLocalData.response));
+   if (configLocalData != null) {
+     try {
+       final decoded = jsonDecode(configLocalData.response);
+       if (decoded is Map<String, dynamic>) {
+         _configModel = ConfigModel.fromJson(decoded);
+       }
+     } catch (e, st) {
+       debugPrint('Cached config parse failed: $e\n$st');
+       _configModel = null;
+       configLocalData = null;
+     }
+   }
 
-     localMaintainanceMode = (_configModel?.maintenanceModeData?.maintenanceStatus == 1 && _configModel?.maintenanceModeData?.selectedMaintenanceSystem?.customerApp == 1);
+   if (_configModel != null && configLocalData != null) {
+     localMaintainanceMode = (_configModel?.maintenanceModeData?.maintenanceStatus == 1 &&
+         _configModel?.maintenanceModeData?.selectedMaintenanceSystem?.customerApp == 1);
 
-     String? currencyCode = splashServiceInterface!.getCurrency();
+     _configModel?.hasLocaldb = true;
+     _configModel?.localMaintenanceMode = localMaintainanceMode;
 
-     for(CurrencyList currencyList in _configModel!.currencyList!) {
-       if(currencyList.id == _configModel!.systemDefaultCurrency) {
-         if(currencyCode == null || currencyCode.isEmpty) {
-           currencyCode = currencyList.code;
+     final currencyCode = splashServiceInterface!.getCurrency();
+     final currencies = _configModel?.currencyList;
+     if (currencies != null) {
+       for (final currencyList in currencies) {
+         if (currencyList.id == _configModel!.systemDefaultCurrency) {
+           var code = currencyCode;
+           if (code == null || code.isEmpty) {
+             code = currencyList.code;
+           }
+           _defaultCurrency = currencyList;
          }
-         _defaultCurrency = currencyList;
+         if (currencyList.code == 'USD') {
+           _usdCurrency = currencyList;
+         }
        }
-       if(currencyList.code == 'USD') {
-         _usdCurrency = currencyList;
-       }
-     }
-     getCurrencyData(currencyCode);
-
-     if(onLocalDataReceived != null) {
-       onLocalDataReceived(configModel);
+       getCurrencyData(currencyCode);
      }
 
+     onLocalDataReceived?.call(configModel);
    }
 
     _hasConnection = true;
@@ -92,48 +107,53 @@ class SplashController extends ChangeNotifier {
     // _configModel = ConfigModel.fromJson(apiResponse.response!.data);
     bool isSuccess;
     if (apiResponse.response != null && apiResponse.response!.statusCode == 200) {
-      isSuccess = true;
-      _configModel = ConfigModel.fromJson(apiResponse.response!.data);
-      isConfigCall = true;
+      try {
+        final data = apiResponse.response!.data;
+        if (data is! Map<String, dynamic>) {
+          isSuccess = false;
+          notifyListeners();
+          return isSuccess;
+        }
+        _configModel = ConfigModel.fromJson(data);
+        isConfigCall = true;
+        _baseUrls = _configModel?.baseUrls;
+        _configModel?.hasLocaldb = configLocalData != null;
+        _configModel?.localMaintenanceMode = localMaintainanceMode;
 
-      _baseUrls = ConfigModel.fromJson(apiResponse.response!.data).baseUrls;
+        onApiDataReceived?.call(configModel);
 
-      _configModel?.hasLocaldb = configLocalData != null;
+        final currencyCode = splashServiceInterface!.getCurrency();
 
-      _configModel?.localMaintenanceMode = localMaintainanceMode;
+        try {
+          await FirebaseMessaging.instance.getToken();
+          await FirebaseMessaging.instance.subscribeToTopic(
+              AppConstants.maintenanceModeTopic);
+        } catch (e) {
+          debugPrint('====FirebaseException===>>$e');
+        }
 
-      if(onApiDataReceived != null) {
-        onApiDataReceived(configModel);
-      }
-
-
-      String? currencyCode = splashServiceInterface!.getCurrency();
-
-      try{
-        await FirebaseMessaging.instance.getToken();
-        await FirebaseMessaging.instance.subscribeToTopic(AppConstants.maintenanceModeTopic);
-      }catch (e) {
-        debugPrint("====FirebaseException===>>$e");
-      }
-
-      // themeController.setThemeColor(
-      //   primaryColor: ColorHelper.hexCodeToColor(_configModel?.primaryColorCode),
-      //   secondaryColor: ColorHelper.hexCodeToColor(_configModel?.secondaryColorCode),
-      // );
-
-
-      for(CurrencyList currencyList in _configModel!.currencyList!) {
-        if(currencyList.id == _configModel!.systemDefaultCurrency) {
-          if(currencyCode == null || currencyCode.isEmpty) {
-            currencyCode = currencyList.code;
+        final currencies = _configModel?.currencyList;
+        if (currencies != null) {
+          for (final currencyList in currencies) {
+            if (currencyList.id == _configModel!.systemDefaultCurrency) {
+              var code = currencyCode;
+              if (code == null || code.isEmpty) {
+                code = currencyList.code;
+              }
+              _defaultCurrency = currencyList;
+            }
+            if (currencyList.code == 'USD') {
+              _usdCurrency = currencyList;
+            }
           }
-          _defaultCurrency = currencyList;
+          getCurrencyData(currencyCode);
         }
-        if(currencyList.code == 'USD') {
-          _usdCurrency = currencyList;
-        }
+      } catch (e, st) {
+        debugPrint('Remote config parse failed: $e\n$st');
+        isSuccess = false;
+        notifyListeners();
+        return isSuccess;
       }
-      getCurrencyData(currencyCode);
 
       if(_configModel?.maintenanceModeData?.maintenanceStatus == 0){
         if(_configModel?.maintenanceModeData?.selectedMaintenanceSystem?.customerApp == 1 ) {
@@ -167,8 +187,6 @@ class SplashController extends ChangeNotifier {
           ),
         );
       }
-      _configModel = ConfigModel.fromJson(apiResponse.response!.data);
-
       isSuccess = true;
     } else {
       isSuccess = false;
@@ -189,7 +207,9 @@ class SplashController extends ChangeNotifier {
   }
 
   void getCurrencyData(String? currencyCode) {
-    for (var currency in _configModel!.currencyList!) {
+    final list = _configModel?.currencyList;
+    if (list == null) return;
+    for (var currency in list) {
       if(currencyCode == currency.code) {
         _myCurrency = currency;
         _currencyIndex = _configModel!.currencyList!.indexOf(currency);

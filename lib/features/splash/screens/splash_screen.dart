@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_sixvalley_ecommerce/common/basewidget/bouncy_widget.dart';
 import 'package:flutter_sixvalley_ecommerce/features/splash/controllers/splash_controller.dart';
@@ -70,9 +71,27 @@ class SplashScreenState extends State<SplashScreen> {
     // _onConnectivityChanged.cancel();
   }
 
+  bool _hasLocalDb(ConfigModel? model) => model?.hasLocaldb ?? false;
+
+  bool _localMaintenanceMode(ConfigModel? model) =>
+      model?.localMaintenanceMode ?? false;
+
+  void _openHomeOrGuest() {
+    final ctx = Get.context;
+    if (ctx == null) return;
+    final auth = Provider.of<AuthController>(ctx, listen: false);
+    if (auth.getGuestToken() != null && auth.getGuestToken() != '1') {
+      RouterHelper.getDashboardRoute(action: RouteAction.pushReplacement);
+    } else {
+      auth.getGuestIdUrl();
+      RouterHelper.getDashboardRoute(action: RouteAction.pushReplacement);
+    }
+  }
+
   void _route({NotificationBody? initialBody}) {
     NetworkInfo.checkConnectivity(context);
     Provider.of<SplashController>(context, listen: false).initConfig(context, (ConfigModel? configModel) {
+      try {
         String? minimumVersion = "0";
         UserAppVersionControl? appVersion = Provider.of<SplashController>(Get.context!, listen: false).configModel?.userAppVersionControl;
         if(Platform.isAndroid) {
@@ -85,7 +104,7 @@ class SplashScreenState extends State<SplashScreen> {
           final config = Provider.of<SplashController>(Get.context!, listen: false).configModel;
 
           Future.delayed(const Duration(milliseconds: 0)).then((_) {
-            if(compareVersions(minimumVersion!, AppConstants.appVersion) == 1) {
+            if(compareVersions(minimumVersion ?? '0', AppConstants.appVersion) == 1) {
               RouterHelper.getUpdateRoute(action: RouteAction.pushReplacement);
             } else if(
             config?.maintenanceModeData?.maintenanceStatus == 1 && config?.maintenanceModeData?.selectedMaintenanceSystem?.customerApp == 1
@@ -142,7 +161,7 @@ class SplashScreenState extends State<SplashScreen> {
               }
             }
 
-            else if(Provider.of<SplashController>(Get.context!, listen: false).showIntro()!){
+            else if(Provider.of<SplashController>(Get.context!, listen: false).showIntro() ?? false){
               RouterHelper.getOnboardingRoute(
                 action: RouteAction.pushReplacement,
                 indicatorColor: Provider.of<ThemeController>(Get.context!, listen: false).darkTheme ?
@@ -182,10 +201,15 @@ class SplashScreenState extends State<SplashScreen> {
             }
           });
        //  });
-      },
+      } catch (e, st) {
+        debugPrint('Splash cached config routing failed: $e\n$st');
+        _openHomeOrGuest();
+      }
+    },
 
 
       (ConfigModel? configModel) {
+        try {
         String? minimumVersion = "0";
         UserAppVersionControl? appVersion = Provider.of<SplashController>(Get.context!, listen: false).configModel?.userAppVersionControl;
         if(Platform.isAndroid) {
@@ -196,14 +220,14 @@ class SplashScreenState extends State<SplashScreen> {
         Provider.of<SplashController>(Get.context!, listen: false).initSharedPrefData();
         // Timer(const Duration(seconds: 1), () {
           final config = Provider.of<SplashController>(Get.context!, listen: false).configModel;
-          if(compareVersions(minimumVersion, AppConstants.appVersion) == 1) {
+          if(compareVersions(minimumVersion ?? '0', AppConstants.appVersion) == 1) {
             RouterHelper.getUpdateRoute(action: RouteAction.pushReplacement);
           } else if(
             config?.maintenanceModeData?.maintenanceStatus == 1 && config?.maintenanceModeData?.selectedMaintenanceSystem?.customerApp == 1
-            && !config!.localMaintenanceMode!
+            && !_localMaintenanceMode(config)
           ) {
             RouterHelper.getMaintenanceRoute(action: RouteAction.pushReplacement);
-          } else if(Provider.of<AuthController>(Get.context!, listen: false).isLoggedIn() && !configModel!.hasLocaldb!) {
+          } else if(Provider.of<AuthController>(Get.context!, listen: false).isLoggedIn() && !_hasLocalDb(configModel)) {
             Provider.of<AuthController>(Get.context!, listen: false).updateToken(Get.context!);
             final effectiveBody = widget.body ?? initialBody;
             if(effectiveBody != null) {
@@ -245,7 +269,7 @@ class SplashScreenState extends State<SplashScreen> {
             }
           }
 
-          else if(Provider.of<SplashController>(Get.context!, listen: false).showIntro()! &&  !configModel!.hasLocaldb!){
+          else if((Provider.of<SplashController>(Get.context!, listen: false).showIntro() ?? false) && !_hasLocalDb(configModel)){
             RouterHelper.getOnboardingRoute(
               action: RouteAction.pushReplacement,
               indicatorColor: Provider.of<ThemeController>(Get.context!, listen: false).darkTheme ?
@@ -253,7 +277,7 @@ class SplashScreenState extends State<SplashScreen> {
               selectedIndicatorColor: Theme.of(Get.context!).primaryColor,
             );
           }
-          else if(!configModel!.hasLocaldb! || (configModel.hasLocaldb! && configModel.localMaintenanceMode! && !(config?.maintenanceModeData?.maintenanceStatus == 1 && config?.maintenanceModeData?.selectedMaintenanceSystem?.customerApp == 1))){
+          else if(!_hasLocalDb(configModel) || (_hasLocalDb(configModel) && _localMaintenanceMode(configModel) && !(config?.maintenanceModeData?.maintenanceStatus == 1 && config?.maintenanceModeData?.selectedMaintenanceSystem?.customerApp == 1))){
             if(Provider.of<AuthController>(Get.context!, listen: false).getGuestToken() != null &&
                 Provider.of<AuthController>(Get.context!, listen: false).getGuestToken() != '1'){
               RouterHelper.getDashboardRoute(action: RouteAction.pushReplacement);
@@ -263,12 +287,16 @@ class SplashScreenState extends State<SplashScreen> {
             }
           }
         // });
+        } catch (e, st) {
+          debugPrint('Splash api config routing failed: $e\n$st');
+          _openHomeOrGuest();
+        }
       }
 
 
     ).then((bool isSuccess) {
-      if(isSuccess) {
-
+      if (!isSuccess && mounted) {
+        _openHomeOrGuest();
       }
     });
   }
