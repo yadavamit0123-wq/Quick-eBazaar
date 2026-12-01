@@ -80,14 +80,13 @@ class SplashController extends ChangeNotifier {
      _configModel?.hasLocaldb = true;
      _configModel?.localMaintenanceMode = localMaintainanceMode;
 
-     final currencyCode = splashServiceInterface!.getCurrency();
+     String? currencyCode = splashServiceInterface!.getCurrency();
      final currencies = _configModel?.currencyList;
      if (currencies != null) {
        for (final currencyList in currencies) {
          if (currencyList.id == _configModel!.systemDefaultCurrency) {
-           var code = currencyCode;
-           if (code == null || code.isEmpty) {
-             code = currencyList.code;
+           if (currencyCode == null || currencyCode.isEmpty) {
+             currencyCode = currencyList.code;
            }
            _defaultCurrency = currencyList;
          }
@@ -122,7 +121,7 @@ class SplashController extends ChangeNotifier {
 
         onApiDataReceived?.call(configModel);
 
-        final currencyCode = splashServiceInterface!.getCurrency();
+        String? currencyCode = splashServiceInterface!.getCurrency();
 
         try {
           await FirebaseMessaging.instance.getToken();
@@ -136,9 +135,8 @@ class SplashController extends ChangeNotifier {
         if (currencies != null) {
           for (final currencyList in currencies) {
             if (currencyList.id == _configModel!.systemDefaultCurrency) {
-              var code = currencyCode;
-              if (code == null || code.isEmpty) {
-                code = currencyList.code;
+              if (currencyCode == null || currencyCode.isEmpty) {
+                currencyCode = currencyList.code;
               }
               _defaultCurrency = currencyList;
             }
