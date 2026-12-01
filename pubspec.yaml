@@ -100,7 +100,14 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
 
-
+# drift → sqlite3 3.x downloads native libs from GitHub at build time; CI often fails (jwt:expired).
+# Use the OS SQLite on mobile instead of bundled binaries.
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        android: system
+        ios: system
 
 flutter:
   uses-material-design: true

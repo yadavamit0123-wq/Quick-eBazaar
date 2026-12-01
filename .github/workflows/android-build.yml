@@ -77,6 +77,14 @@ jobs:
         with:
           gradle-version: wrapper
 
+      - name: Cache Dart native hook artifacts
+        uses: actions/cache@v4
+        with:
+          path: .dart_tool/hooks_runner
+          key: dart-hooks-${{ runner.os }}-${{ hashFiles('pubspec.yaml') }}
+          restore-keys: |
+            dart-hooks-${{ runner.os }}-
+
       - name: Install dependencies
         run: flutter pub get
 
