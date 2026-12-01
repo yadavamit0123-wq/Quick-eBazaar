@@ -88,6 +88,30 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 final database = AppDatabase();
 
 
+bool _latePluginsReady = false;
+
+bool hasDefaultFirebase() {
+  try {
+    Firebase.app();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<void> initCustomerLatePlugins() async {
+  if (_latePluginsReady) return;
+  _latePluginsReady = true;
+  try {
+    await FlutterDownloader.initialize(
+      debug: kDebugMode,
+      ignoreSsl: kDebugMode,
+    );
+  } catch (e) {
+    debugPrint('FlutterDownloader init failed: $e');
+  }
+}
+
 void _guardUncaughtErrors() {
   FlutterError.onError = (details) {
     FlutterError.dumpErrorToConsole(details);
@@ -116,7 +140,7 @@ Future<void> main() async {
               storageBucket: 'quick-ebazaar.firebasestorage.app',
             ),
           );
-        } catch (_) {
+        } finally {
           await Firebase.initializeApp();
         }
       } else {
@@ -128,22 +152,19 @@ Future<void> main() async {
   }
 
   try {
-    await FlutterDownloader.initialize(
-      debug: kDebugMode,
-      ignoreSsl: kDebugMode,
-    );
-  } catch (e) {
-    if (kDebugMode) {
-      debugPrint('FlutterDownloader init failed: $e');
-    }
+    await di.init();
+  } catch (e, st) {
+    debugPrint('di.init failed: $e\n$st');
+    runApp(const MaterialApp(
+      home: Scaffold(body: Center(child: Text('App failed to start'))),
+    ));
+    return;
   }
-
-  await di.init();
 
   String? path;
   NotificationBody? body;
 
-  if (Firebase.apps.isNotEmpty) {
+  if (hasDefaultFirebase()) {
     try {
       flutterLocalNotificationsPlugin
           .resolvePlatformSpecificImplementation<

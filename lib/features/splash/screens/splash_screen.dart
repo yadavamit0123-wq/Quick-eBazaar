@@ -52,6 +52,9 @@ class SplashScreenState extends State<SplashScreen> {
     //   firstTime = false;
     // });
 
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      initCustomerLatePlugins();
+    });
     _initializeAsync();
   }
 
@@ -59,8 +62,10 @@ class SplashScreenState extends State<SplashScreen> {
     await Future.delayed(const Duration(milliseconds: 500));
     NotificationBody? initialBody;
     try {
-      final RemoteMessage? msg = await FirebaseMessaging.instance.getInitialMessage();
-      if (msg != null) initialBody = NotificationHelper.convertNotification(msg.data);
+      if (hasDefaultFirebase()) {
+        final RemoteMessage? msg = await FirebaseMessaging.instance.getInitialMessage();
+        if (msg != null) initialBody = NotificationHelper.convertNotification(msg.data);
+      }
     } catch (_) {}
     _route(initialBody: initialBody);
   }
