@@ -7,9 +7,15 @@ on:
       - main
       - master
 
+# Avoid "operation was canceled" when you push again while a build is still running.
+concurrency:
+  group: customer-android-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
 
     steps:
       - name: Checkout repository
@@ -66,16 +72,18 @@ jobs:
           echo "--- Copy paste ---"
           grep -E "SHA1:|SHA256:" /tmp/cert.txt || true
 
+      - name: Cache Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: wrapper
+
       - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release (AAB + APK)
         run: |
-          flutter clean
-          flutter pub get
-
-      - name: Build AAB (Play Store)
-        run: flutter build appbundle --release
-
-      - name: Build APK
-        run: flutter build apk --release
+          flutter build appbundle --release
+          flutter build apk --release
 
       - name: Upload AAB artifact
         uses: actions/upload-artifact@v4
